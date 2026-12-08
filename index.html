@@ -19,7 +19,7 @@ header button{padding:5px 12px;font-size:14px}
 h1{font-size:16px;margin:0;flex:1;letter-spacing:.05em}
 .kart{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;scroll-margin-top:4px}
 .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0}
-input,select{font:16px inherit;width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:0}
+input,select{font-family:inherit;font-size:16px;width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:0}
 input:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 button,label.dugme{font:600 15px inherit;border-radius:12px;padding:11px 14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;text-align:center}
 button.ana{background:var(--accent);color:var(--accent-fg);border-color:transparent}
@@ -131,7 +131,7 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 <div class="alarm" id="alarm" role="alert" hidden></div>
 <div class="sira fiyatSira">
 <input id="fiyat" inputmode="decimal" enterkeyhint="done" placeholder="Fiyat (KDV dahil)">
-<button type="button" class="ana" id="ekle">+ Ürün ekle</button>
+<button type="button" class="ana" id="ekle">✓ Siparişe ekle</button>
 </div>
 </div>
 <div class="uyari" id="uyari" hidden></div>
@@ -495,7 +495,7 @@ function cizVade(){
   $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-4";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-5";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -514,7 +514,7 @@ function ciz(){
     var sil=el("button","Sil"); sil.type="button"; sil.onclick=function(){ if(confirm(s.ad+" silinsin mi?")){ sip.satirlar.splice(i,1); duzenlenen=null; kaydet(); ciz(); } };
     r.appendChild(d); r.appendChild(dz); r.appendChild(sil); k.appendChild(r);
   });
-  $("ekle").textContent=duzenlenen!==null?"✓ Değişikliği kaydet":"+ Ürün ekle";
+  $("ekle").textContent=duzenlenen!==null?"✓ Değişikliği kaydet":"✓ Siparişe ekle";
   var m=SG.mesaj(sip); $("onizleme").textContent=m||"(henüz satır yok)";
   var hazir=!!(sip.bayi&&sip.satirlar.length); $("gonder").disabled=!hazir; $("kopyala").disabled=!hazir;
   cizUrun();
@@ -570,10 +570,10 @@ $("dosya").addEventListener("change",function(){
   o.readAsText(f); this.value="";
 });
 $("kopyala").onclick=function(){ if(!eksikSatirOnayi()) return; navigator.clipboard.writeText(SG.mesaj(sip)).then(function(){ uyar("Mesaj kopyalandı."); },function(){ uyar("Kopyalanamadı: mesajı seçip kopyalayın."); }); };
-// seçili ürün "+ Ürün ekle" ile eklenmeden gönderilirse mesajda olmaz: sor
+// seçili ürün "Siparişe ekle" ile eklenmeden gönderilirse mesajda olmaz: sor
 function eksikSatirOnayi(){
   if(!urun || !($("miktar").value || $("fiyat").value)) return true;
-  return confirm(urun.ad+" henüz eklenmedi (+ Ürün ekle). Bu ürün OLMADAN gönderilsin mi?");
+  return confirm(urun.ad+" henüz eklenmedi (Siparişe ekle). Bu ürün OLMADAN gönderilsin mi?");
 }
 $("gonder").onclick=function(){
   if(!eksikSatirOnayi()) return;
