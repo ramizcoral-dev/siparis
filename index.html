@@ -45,7 +45,7 @@ button:disabled{opacity:.45}
 .satir:last-child{border-bottom:0}
 .satir div{flex:1;word-break:break-word}
 .satir button{flex:none;padding:6px 10px;font-size:13px}
-.uyari{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px}
+.uyari{white-space:pre-line;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px}
 pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border-radius:10px;padding:10px}
 #dosya{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0}
 .bilgi{display:flex;flex-direction:column;gap:3px;font-size:13.5px;line-height:1.3}
@@ -99,9 +99,6 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 <input id="kurulum" placeholder="Kurulum kodunu yapıştırın" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
 <button type="button" id="kurulumKaydet">Kodu kaydet ve güncelle</button>
 <div id="guncelleDurum" class="not"></div>
-<p class="lbl">Elle yükleme</p>
-<label class="dugme" for="dosya">Liste dosyası seç (siparis_veri.json)</label>
-<input type="file" id="dosya">
 <p class="lbl">Temsilci</p>
 <select id="temsilci"></select>
 <button type="button" class="ana" id="ayarTamam">Tamam</button>
@@ -249,7 +246,7 @@ function urunHazirla(u){
   u._t=t; u._c=cek.length?cek:t; u._b=tokenler(govde).map(function(x){return x.s}).join("");
 }
 function bayiHazirla(b){
-  var t=tokenler(b.ad).filter(function(x){return !GENEL[x.s]});
+  var t=tokenler(b.ad).filter(function(x,i){return i===0 || !GENEL[x.s]});   // ilk sözcük hep kalır (Tur-Kem)
   b._t=t; b._b=t.map(function(x){return x.s}).join("");
 }
 function ara(q,liste,puanla){
@@ -290,8 +287,8 @@ function bayiAra(metin,veri,temsilci){
   var soz=(oran(sade(metin)).match(/[a-z]+|\d+/g)||[]);
   if(!soz.length) return [];
   return ara(soz,veri.bayiler,function(s,b){
-    // "tarım / ziraat" gibi sözcükler ünvanda olmasa da bayiyi elemez
-    var guclu=s.filter(function(w){return !ZAYIF[w]}); if(!guclu.length) guclu=s;
+    // "tarım / ziraat / ticaret / sanayi" gibi sözcükler ünvanda olmasa da bayiyi elemez
+    var guclu=s.filter(function(w){return !ZAYIF[w] && !(w.length>2 && GENEL[w])}); if(!guclu.length) guclu=s;
     var p=adPuani(guclu,b);
     if(p<0.5) return 0;
     p+=0.05*s.filter(function(w){return ZAYIF[w] && sozcukPuani(w,b._t,b._b)>=0.8}).length;
@@ -379,7 +376,7 @@ function urunOner(){
   var r=SG.urunAra(m,veri,temsilci);
   oneriGoster($("urunOneri"),r.sonuc.map(function(x){ var u=x.o;
     var alt=u.stok?"OVA "+sayiTr(u.stok[0])+" · FET "+sayiTr(u.stok[1]):"";
-    if(u.koli) alt+=(alt?" · ":"")+"koli "+u.koli;
+    if(u.koli) alt+=(alt?" · ":"")+"Kolide "+u.koli+" adet";
     return {ad:u.ad,alt:alt,o:u}; }),function(u){ urunSec(u,r.q); });
   if(m.trim().length>2 && !r.sonuc.length) oneriGoster($("urunOneri"),[{ad:"Bulunamadı: adın ilk harflerini yazın",o:null}],function(){});
 }
@@ -434,9 +431,18 @@ function cizSonSatis(k){
   var s=veri.son[sip.bayi.kod]&&veri.son[sip.bayi.kod][urun.kod];
   if(!s){ k.appendChild(el("small","Bu bayiye son iki yılda satılmamış.")); return; }
   var b=el("button","Son satış "); b.type="button"; b.className="son";
-  b.appendChild(el("b",sayiTr(s[0])+" TL")); b.appendChild(el("span"," · "+s[1]+(s[2]?" · "+s[2]:"")));
+  var v=vadeTarihi(s[1],s[2]);
+  b.appendChild(el("b",sayiTr(s[0])+" TL")); b.appendChild(el("small","Satış "+s[1]+(v?" · Vade "+v:"")));
   b.onclick=function(){ fiyatDoldur(s[0]); };
   k.appendChild(b);
+}
+// listede vade "7 gün" ya da "vade gg.aa.yy" gelir; ekranda hep vade tarihi gösterilir
+function vadeTarihi(satis,vade){
+  var t=/^vade (\d{2}\.\d{2}\.\d{2})$/.exec(vade||""); if(t) return t[1];
+  var g=/^(-?\d+) gün$/.exec(vade||""), p=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(satis||"");
+  if(!g||!p) return "";
+  var d=new Date(2000+(+p[3]),+p[2]-1,+p[1]+(+g[1]));
+  return ("0"+d.getDate()).slice(-2)+"."+("0"+(d.getMonth()+1)).slice(-2)+"."+String(d.getFullYear()).slice(-2);
 }
 // depo stoğu (tek satır), son satış ve ilaçta liste fiyat aralığı; gübrede fiyatlar vade düğmelerindedir
 function cizBilgi(){
@@ -460,8 +466,9 @@ function cizBilgi(){
     var x=[a,b].filter(function(v){return v!==null && v!==undefined}).sort(function(m,n){return m-n});
     return x.length ? x.map(sayiTr).filter(function(v,i,d){return d.indexOf(v)===i}).join("–") : "";
   }
-  var p=[["180 gün",aralik(f.min,f.maks)],["Peşin",aralik(f.havale,f.kart)]].filter(function(x){return x[1]});
-  k.appendChild(el("div","Liste  "+p.map(function(x){return x[0]+" "+x[1]}).join("  ·  ")+" TL"));
+  [["180 gün",aralik(f.min,f.maks)],["peşin",aralik(f.havale,f.kart)]].forEach(function(x){
+    if(x[1]) k.appendChild(el("div","Liste "+x[0]+": "+x[1]+" TL"));
+  });
 }
 function adetNotu(){
   var n=SG.sayiOku($("miktar").value), kat=birim==="k"?urun.koli:birim==="palet"?urun.palet:1;
@@ -491,11 +498,11 @@ function cizVade(){
   var s={kod:urun.kod,ad:urun.ad,mesaj:urun.mesaj,miktar:n,birim:birim,fiyat:f,vade:secVade()};
   if(duzenlenen!==null && sip.satirlar[duzenlenen]) sip.satirlar[duzenlenen]=s; else sip.satirlar.push(s);
   duzenlenen=null; urun=null; $("miktar").value=""; $("fiyat").value=""; kaydet(); ciz();
-  uyar("✓ Eklendi ("+sip.satirlar.length+" satır). Sıradaki ürünü yazın.");
+  uyar("✓ Eklendi ("+sip.satirlar.length+" satır)\nBir ürün daha ekleyecekseniz yazın.");
   $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-5";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-6";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -561,14 +568,8 @@ function oneriBoyu(){ var h=(window.visualViewport?window.visualViewport.height:
 if(window.visualViewport) window.visualViewport.addEventListener("resize",oneriBoyu); window.addEventListener("resize",oneriBoyu); oneriBoyu();
 $("vadeTarih").addEventListener("change",function(){ var p=this.value.split("-"); if(p.length===3){ vadeAta("vade "+p[2]+"."+p[1]+"."+p[0]); this.hidden=true; kaydet(); cizVade(); fiyatKontrol(); } });
 $("ayarBtn").onclick=function(){ ayarAc($("ayar").hidden); };
-$("ayarTamam").onclick=function(){ if(!veri){ alert("Önce liste dosyasını seçin."); return; } ayarAc(false); };
+$("ayarTamam").onclick=function(){ if(!veri){ alert("Önce kurulum kodunu yapıştırıp kaydedin; liste gelince Tamam'a basın."); return; } ayarAc(false); };
 $("temsilci").onchange=function(){ temsilci=this.value; yaz(TEM_ANAHTAR,temsilci); };
-$("dosya").addEventListener("change",function(){
-  var f=this.files&&this.files[0]; if(!f) return;
-  var o=new FileReader();
-  o.onload=function(){ try{ veriKullan(JSON.parse(o.result),true); alert("Liste yüklendi: "+veri.bayiler.length+" bayi, "+veri.urunler.length+" ürün."); }catch(e){ alert("Liste okunamadı: "+e.message); } };
-  o.readAsText(f); this.value="";
-});
 $("kopyala").onclick=function(){ if(!eksikSatirOnayi()) return; navigator.clipboard.writeText(SG.mesaj(sip)).then(function(){ uyar("Mesaj kopyalandı."); },function(){ uyar("Kopyalanamadı: mesajı seçip kopyalayın."); }); };
 // seçili ürün "Siparişe ekle" ile eklenmeden gönderilirse mesajda olmaz: sor
 function eksikSatirOnayi(){
