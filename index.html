@@ -15,8 +15,9 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 14px calc(24px + env(safe-area-inset-bottom,0))}
 main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
 header{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:6px 0}
-header button{padding:5px 12px;font-size:14px}
-h1{font-size:16px;margin:0;flex:1;letter-spacing:.05em}
+header button{padding:5px 12px;font-size:14px;white-space:nowrap}
+.cark{font-size:17px;line-height:1;vertical-align:-1px}
+h1{font-size:20px;margin:0;flex:1;letter-spacing:.03em;white-space:nowrap}
 .kart{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;scroll-margin-top:4px}
 .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0}
 input,select{font-family:inherit;font-size:16px;width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:0}
@@ -88,7 +89,7 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 <header>
 <h1>SİPARİŞ GİRİŞ</h1>
 <span class="deneme">DENEME</span>
-<button type="button" id="ayarBtn">Ayarlar</button>
+<button type="button" id="ayarBtn"><span class="cark" aria-hidden="true">&#9881;&#65038;</span> Ayarlar</button>
 </header>
 <main>
 <section class="kart" id="ayar" hidden>
@@ -113,7 +114,7 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 
 <section class="kart" id="urunKart">
 <div class="secili" id="urunSecili" hidden><b></b><button type="button" id="urunDegis">Değiştir</button></div>
-<input id="urun" aria-label="Ürün" placeholder="Ürün adını yazmaya başlayın (örn. bordo)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<input id="urun" aria-label="Ürün" placeholder="Ürün adını yazmaya başlayın" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
 <div class="oneri" id="urunOneri" hidden></div>
 <div class="not eski" id="veriTarih" hidden></div>
 <div id="detay" hidden style="flex-direction:column;gap:6px">
@@ -502,7 +503,7 @@ function cizVade(){
   $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-6";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-7";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
