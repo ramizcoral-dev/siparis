@@ -88,8 +88,9 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 .kutu span{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted);pointer-events:none}
 .kutu input:placeholder-shown+span{display:none}
 .miktarSira>.kutu{flex:0 0 31%}
-#detay #miktar{padding-right:50px}
-#detay #fiyat{padding-right:70px}
+#detay #miktar:not(:placeholder-shown){padding-right:50px}
+#detay #fiyat:not(:placeholder-shown){padding-right:70px}
+#fiyat::placeholder{font-size:15px}
 </style>
 </head>
 <body>
@@ -429,7 +430,7 @@ function tabanFiyat(u,vade){
   function ilk(a,b){ return a!==null&&a!==undefined?a:b; }
   var deger, ad;
   if(f.t==="gubre"){ var g=gubreFiyati(u,vade); deger=ilk(g,ilk(f.havale,f.kart)); ad="gübre listesi, "+(g!==null&&g!==undefined?vade.toLocaleLowerCase("tr"):"havale"); }
-  else if(vadeGun(vade)>30){ deger=ilk(f.min,f.maks); ad="180 gün en düşük"; }
+  else if(vadeGun(vade)>30 && ilk(f.min,f.maks)!==null && ilk(f.min,f.maks)!==undefined){ deger=ilk(f.min,f.maks); ad="180 gün en düşük"; }   // 180 gün fiyatı yoksa (çevre sağlığı) peşin fiyat taban olur
   else { deger=ilk(f.havale,f.kart); ad="peşin en düşük"; }
   return (deger===null||deger===undefined)?null:{deger:deger,ad:ad};
 }
@@ -497,7 +498,9 @@ function cizVade(){
   var secenek=(gubre?GUBRE_VADE.map(function(g){return [g[0],g[0],gubreFiyati(urun,g[0])]}):VADELER.map(function(v){return [v,v,null]}))
     .concat([["tarih",ozel?secili.slice(5):"Tarih…",null]]);
   secenek.forEach(function(v){
-    var d=el("button",v[1]); d.type="button"; if(secili===v[0]||(v[0]==="tarih"&&ozel)) d.className="on";
+    var d=el("button"); d.type="button"; if(secili===v[0]||(v[0]==="tarih"&&ozel)) d.className="on";
+    var gm=/^(\d+) gün$/.exec(v[1]);                       // "7 gün" iki satır: 7 / gün
+    if(gm){ d.appendChild(document.createTextNode(gm[1])); d.appendChild(el("small","gün")); } else d.textContent=v[1];
     if(v[2]!==null && v[2]!==undefined) d.appendChild(el("small",sayiTr(v[2])));
     d.onclick=function(){
       if(v[0]==="tarih"){ var t=$("vadeTarih"); t.hidden=false; t.focus(); if(t.showPicker) try{ t.showPicker(); }catch(e){} return; }
@@ -518,7 +521,7 @@ function cizVade(){
   $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 08.12.2026-9";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 09.12.2026-1";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
