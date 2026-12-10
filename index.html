@@ -90,6 +90,7 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 #detay #miktar:not(:placeholder-shown){padding-right:50px}
 #detay #fiyat:not(:placeholder-shown){padding-right:70px}
 #fiyat::placeholder{font-size:15px}
+#yeni{font-size:17px;padding:14px}
 .duyuru{border:2px solid var(--accent)}
 .duyuru b{font-size:15px;line-height:1.35;white-space:pre-line;font-weight:600}
 .ozet{font-size:13px;color:var(--muted);line-height:1.4}
@@ -408,10 +409,12 @@ function cizBayiOzet(){
   if(veri.sonsip) parca.push(sn?"Son satış "+sn[0]:"Son iki yılda satış yok");
   if(o){
     var a=el("span",o[1]>0?"Açık siparişi var ("+o[1]+")":"Açık siparişi yok"); if(o[1]>0) a.className="acik";
-    parca.push(a); parca.push(o[0]?"Son tahsilat "+o[0]:"Tahsilat kaydı yok");
+    parca.push(a);
   }
-  parca.forEach(function(p,i){ if(i) k.appendChild(document.createTextNode(" · ")); k.appendChild(typeof p==="string"?document.createTextNode(p):p); });
-  k.hidden=!parca.length;
+  var s1=el("div"); k.appendChild(s1);
+  parca.forEach(function(p,i){ if(i) s1.appendChild(document.createTextNode(" · ")); s1.appendChild(typeof p==="string"?document.createTextNode(p):p); });
+  if(o) k.appendChild(el("div",o[0]?"Son tahsilat "+o[0]:"Tahsilat kaydı yok"));       // ikinci satır
+  k.hidden=!parca.length&&!o;
   var liste=sn?sn[1].map(function(x){ var u=urunBul(x[0]); return u?{u:u,adet:x[1],fiyat:x[2]}:null; }).filter(Boolean):[];
   if(!liste.length) return;
   g.hidden=false; g.innerHTML="";
@@ -630,7 +633,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 10.12.2026-2";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 10.12.2026-3";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
