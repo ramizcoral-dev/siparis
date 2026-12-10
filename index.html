@@ -459,9 +459,17 @@ function cizGecmis(){
       x.satirlar.forEach(function(s){ a.appendChild(el("span",s.ad+" · "+s.miktar+" "+AD[s.birim].toLowerCase()+" · "+String(s.fiyat).replace(".",",")+" TL · "+s.vade)); });
       r.appendChild(a);
       var yb=el("button","Aynısını yeniden kullan"); yb.type="button"; yb.className="ana"; yb.onclick=function(){ gecmisKullan(x); }; r.appendChild(yb);
+      var sb=el("button","Bu siparişi sil"); sb.type="button"; sb.onclick=function(){
+        if(!confirm("Bu sipariş kaydı silinsin mi? (WhatsApp'a gönderilen mesaj silinmez.)")) return;
+        yaz(GECMIS_ANAHTAR,gecmisOku().filter(function(z){return z.id!==x.id})); gecmisSecili=null; cizGecmis(); };
+      r.appendChild(sb);
     }
     k.appendChild(r);
   });
+  var t=el("button","Geçmişi temizle (hepsini sil)"); t.type="button"; t.onclick=function(){
+    if(!confirm("Gönderdiğim siparişlerin hepsi ("+g.length+") silinsin mi? Bu geri alınamaz. (WhatsApp'a gönderilen mesajlar silinmez.)")) return;
+    yaz(GECMIS_ANAHTAR,[]); gecmisAcik=false; gecmisSecili=null; cizGecmis(); };
+  k.appendChild(t);
 }
 function gecmisKullan(x){
   if(sip.satirlar.length && !sip.gonderildi && !confirm("Şu anki sipariş silinip bu sipariş yüklensin mi?")) return;
@@ -633,7 +641,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 10.12.2026-3";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 10.12.2026-4";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
