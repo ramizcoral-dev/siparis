@@ -547,7 +547,7 @@ function vadeGun(v){
 }
 // seçilen vadeye göre listenin en düşük fiyatı: 30 güne kadar peşin, daha uzunsa 180 gün (gübrede yalnız peşin listesi var)
 function tabanFiyat(u,vade){
-  var f=u&&u.fiyat; if(!f) return null;
+  var f=u&&u.fiyat; if(!f || f.t==="ayt") return null;     // AYT listesinde liste altı uyarısı yok
   function ilk(a,b){ return a!==null&&a!==undefined?a:b; }
   var deger, ad;
   if(f.t==="gubre"){ var g=gubreFiyati(u,vade); deger=ilk(g,ilk(f.havale,f.kart)); ad="gübre listesi, "+(g!==null&&g!==undefined?vade.toLocaleLowerCase("tr"):"havale"); }
@@ -606,6 +606,11 @@ function cizBilgi(){
   var f=urun.fiyat;
   if(gubreMi()){ if(!f) k.appendChild(el("small","Gübre listesinde fiyatı yok.")); return; }
   if(!f){ k.appendChild(el("small","Satış listesinde fiyatı yok.")); return; }
+  if(f.t==="ayt"){            // AYT listesi (bitki besleme): peşin ve sabit tarihli vade fiyatı; yalnız bilgi
+    k.appendChild(el("div","Liste peşin: "+sayiTr(f.pesin)+" TL"));
+    k.appendChild(el("div","Liste vade "+f.vadeT+": "+sayiTr(f.vade)+" TL"));
+    return;
+  }
   function aralik(a,b){
     var x=[a,b].filter(function(v){return v!==null && v!==undefined}).sort(function(m,n){return m-n});
     return x.length ? x.map(sayiTr).filter(function(v,i,d){return d.indexOf(v)===i}).join("–") : "";
@@ -649,7 +654,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 11.12.2026-2";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 11.12.2026-3";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
