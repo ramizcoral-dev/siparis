@@ -69,7 +69,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px ui-monospace,M
 .alarm.bilgi{background:#8a6d00;font-weight:600}
 input.dusuk{border:2px solid #e53935;background:#e5393522}
 .dusukNot{color:var(--dup);font-weight:700;font-size:13px;display:block}
-.dusukNot.erken{color:#d9a400}
+.erken{color:#d9a400;font-weight:700;white-space:nowrap}
 .secili b{font-size:15px;line-height:1.25}
 .secili button{padding:4px 10px;font-size:13px}
 #detay input,#bayi,#urun{padding:8px 10px}
@@ -568,7 +568,7 @@ function erkenOdeme(u,n,vade){
   if(m){ tarih=m[1]+"."+m[2].slice(-2); }
   else { var d=new Date(); d.setDate(d.getDate()+g); tarih=("0"+d.getDate()).slice(-2)+"."+("0"+(d.getMonth()+1)).slice(-2)+"."+String(d.getFullYear()).slice(-2); }
   var u=new Date(); u.setDate(u.getDate()+180);
-  return {gun:g,tarih:tarih,uzun:uzun,uzunTarih:("0"+u.getDate()).slice(-2)+"."+("0"+(u.getMonth()+1)).slice(-2)+"."+String(u.getFullYear()).slice(-2)};
+  return {gun:g,erken:180-g,tarih:tarih,uzun:uzun,uzunTarih:("0"+u.getDate()).slice(-2)+"."+("0"+(u.getMonth()+1)).slice(-2)+"."+String(u.getFullYear()).slice(-2)};
 }
 // kırmızı "liste altı" sınırı (yoksa null): erken ödeme durumunda kırmızı yok; ilaçta 30-180 gün arası sınır peşin fiyattır
 function kirmiziTaban(u,n,vade){
@@ -585,7 +585,7 @@ function fiyatKontrol(){
   var e=erkenOdeme(urun,n,secVade());
   if(e){                                       // kırmızı uyarı yerine sakin bilgi notu
     $("fiyat").className=""; a.hidden=false; a.className="alarm bilgi"; a.innerHTML="";
-    a.appendChild(el("b","Erken ödeme · vade "+e.tarih+" ("+e.gun+" gün)"));
+    a.appendChild(el("b",e.erken+" gün erken ödeme · vade "+e.tarih));
     a.appendChild(el("span","Liste 180 gün ("+e.uzunTarih+"): "+sayiTr(e.uzun)+" TL"));
     return;
   }
@@ -688,7 +688,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 11.12.2026-6";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 11.12.2026-7";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -698,10 +698,11 @@ function ciz(){
   var k=$("satirlar"); k.innerHTML=""; $("liste").hidden=!sip.satirlar.length;
   sip.satirlar.forEach(function(s,i){
     var r=el("div"); r.className="satir"; var d=el("div"); d.appendChild(el("span",s.ad));
-    d.appendChild(el("small",s.miktar+" "+AD[s.birim].toLowerCase()+" · "+String(s.fiyat).replace(".",",")+" TL · "+s.vade));
+    var kucuk=el("small",s.miktar+" "+AD[s.birim].toLowerCase()+" · "+String(s.fiyat).replace(".",",")+" TL · "+s.vade);
+    d.appendChild(kucuk);
     var us=veri&&veri.urunler.filter(function(x){return x.kod===s.kod})[0], tb=us&&kirmiziTaban(us,s.fiyat,s.vade), eo=us&&erkenOdeme(us,s.fiyat,s.vade);
     if(tb){ var du=el("span","⚠ Liste altı ("+sayiTr(tb.deger)+" TL)"); du.className="dusukNot"; d.appendChild(du); }
-    else if(eo){ var du2=el("span","Erken ödeme (liste 180 gün: "+sayiTr(eo.uzun)+" TL)"); du2.className="dusukNot erken"; d.appendChild(du2); }
+    else if(eo){ var du2=el("span"," · "+eo.erken+" gün erken ödeme"); du2.className="erken"; kucuk.appendChild(du2); }      // aynı satırda, sarı
     var dz=el("button","Düzelt"); dz.type="button"; dz.onclick=function(){
       var u=veri&&veri.urunler.filter(function(x){return x.kod===s.kod})[0]; if(!u) return;
       delete sip.gonderildi; duzenlenen=i; urun=u; birim=s.birim; vadeAta(s.vade); $("miktar").value=s.miktar; $("fiyat").value=String(s.fiyat).replace(".",","); kaydet(); ciz(); $("miktar").focus(); };
