@@ -571,6 +571,7 @@ function cizSonSatis(k){
   var b=el("button","Son satış "); b.type="button"; b.className="son";
   var v=vadeTarihi(s[1],s[2]);
   b.appendChild(el("b",sayiTr(s[0])+" TL")); b.appendChild(el("small","Satış "+s[1]+(v?" · Vade "+v:"")));
+  if(s[3]>0){ var bm=birimle(urun,s[3]); b.appendChild(el("small","Miktar "+(bm.m!==""&&bm.b!=="ad"?bm.m+" "+AD[bm.b].toLowerCase()+" ("+sayiTr(s[3])+" adet)":sayiTr(s[3])+" adet"))); }
   b.onclick=function(){ fiyatDoldur(s[0]); };
   k.appendChild(b);
 }
@@ -595,6 +596,11 @@ function cizBilgi(){
       if(urun.acik&&urun.acik[i]>0) s.appendChild(el("span"," (Açık Sip: "+sayiTr(urun.acik[i])+")"));
     });
     k.appendChild(s);
+  }
+  // tedarikçiye verilen, henüz gelmemiş sipariş (yalnız varsa)
+  if(urun.ver && (urun.ver[0]>0||urun.ver[1]>0)){
+    var vs=el("div","Verilen Sip: "+["OVA","FET"].map(function(ad,i){ return urun.ver[i]>0?ad+" "+sayiTr(urun.ver[i]):null; }).filter(Boolean).join(" · ")); vs.className="stokSira";
+    k.appendChild(vs);
   }
   cizSonSatis(k);
   var f=urun.fiyat;
@@ -643,7 +649,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 10.12.2026-5";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 11.12.2026-2";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
