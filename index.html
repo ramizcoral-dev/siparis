@@ -96,6 +96,11 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 .duyuru{border:2px solid var(--accent)}
 .duyuru b{font-size:15px;line-height:1.35;white-space:pre-line;font-weight:600}
 .ozet{font-size:13px;color:var(--muted);line-height:1.4}
+.kamp{border:2px solid var(--accent);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
+.kamp>b{color:var(--accent);font-size:15px}
+.kampFiyat{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kampFiyat button{font-size:14px;padding:7px 4px}
+.kampFiyat button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .ozet .acik{color:var(--warn);font-weight:600}
 .ozet .gecikme{color:var(--gec);font-weight:700;font-size:14px}
 .ozetBtn{text-align:left;font-size:14px;padding:8px 10px;display:flex;justify-content:space-between;gap:8px}
@@ -376,8 +381,10 @@ var sip={bayi:null,satirlar:[],vade:"7 gün",vadeG:"Havale"};
 var VADELER=["7 gün","30 gün","180 gün"];
 var GUBRE_VADE=[["Havale","havale"],["Kart","kart"],["6 taksit","k6"],["12 taksit","k12"]];
 function gubreMi(){ return !!(urun && urun.tur==="g"); }
-function secVade(){ return gubreMi()?sip.vadeG:sip.vade; }
-function vadeAta(v){ if(gubreMi()) sip.vadeG=v; else sip.vade=v; }
+var kampVade=null;                 // kampanya ürününde seçilen kart taksiti; yalnız o ürün satırı için, sonrakine geçmez
+function kampMi(){ return !!(urun && urun.kamp && !gubreMi()); }
+function secVade(){ return gubreMi()?sip.vadeG:((kampMi()&&kampVade)||sip.vade); }
+function vadeAta(v){ if(gubreMi()) sip.vadeG=v; else if(/taksit/.test(v)) kampVade=v; else { kampVade=null; sip.vade=v; } }
 function gubreFiyati(u,vade){
   var x=GUBRE_VADE.filter(function(g){return g[0]===vade})[0];
   return (x && u && u.fiyat && u.fiyat.t==="gubre") ? u.fiyat[x[1]] : null;
@@ -532,11 +539,12 @@ function urunOner(){
   oneriGoster($("urunOneri"),r.sonuc.map(function(x){ var u=x.o;
     var alt=u.stok?"OVA "+sayiTr(u.stok[0])+" · FET "+sayiTr(u.stok[1]):"";
     if(u.koli) alt+=(alt?" · ":"")+"Kolide "+u.koli+" adet";
+    if(u.kamp) alt+=(alt?" · ":"")+"Kampanyalı";
     return {ad:u.ad,alt:alt,o:u}; }),function(u){ urunSec(u,r.q); });
   if(m.trim().length>2 && !r.sonuc.length) oneriGoster($("urunOneri"),[{ad:"Bulunamadı: adın ilk harflerini yazın",o:null}],function(){});
 }
 function urunSec(u,q){
-  urun=u; birim=u.birimler[0];
+  urun=u; birim=u.birimler[0]; kampVade=null;
   if(q && q.birim && u.birimler.indexOf(q.birim)>=0) birim=q.birim;
   $("miktar").value=q&&q.miktar?q.miktar:""; $("fiyat").value=q&&q.fiyat?String(q.fiyat).replace(".",","):"";
   $("urun").value=""; $("urunOneri").hidden=true; uyar(""); cizUrun();
@@ -565,6 +573,10 @@ function vadeGun(v){
 }
 // seçilen vadeye göre listenin en düşük fiyatı: 30 güne kadar peşin, daha uzunsa 180 gün (gübrede yalnız peşin listesi var)
 function tabanFiyat(u,vade){
+  if(u&&u.kamp&&u.tur!=="g"){
+    var tk=/^(\d+) taksit$/.exec(vade), kf=tk?u.kamp["k"+tk[1]]:null;
+    return (kf!==null&&kf!==undefined)?{deger:kf,ad:"kampanya "+vade+" fiyatı"}:{deger:u.kamp.pesin,ad:"kampanya peşin fiyatı"};
+  }
   var f=u&&u.fiyat; if(!f) return null;
   if(f.t==="ayt") return {deger:f.pesin,ad:"AYT peşin liste fiyatı"};      // AYT listesi: her vadede peşin fiyat taban
   function ilk(a,b){ return a!==null&&a!==undefined?a:b; }
@@ -576,7 +588,7 @@ function tabanFiyat(u,vade){
 }
 // ilaç listesi (bk): vade 30-180 gün arasıysa ve fiyat 180 gün fiyatının altı, peşin fiyatın üstündeyse "erken ödeme" notu (iskonto temsilcinin insiyatifi)
 function erkenOdeme(u,n,vade){
-  var f=u&&u.fiyat; if(!f||f.t!=="bk"||n===null||!(n>0)) return null;
+  var f=u&&u.fiyat; if(!f||f.t!=="bk"||u.kamp||n===null||!(n>0)) return null;
   var g=vadeGun(vade), uzun=(f.min!==null&&f.min!==undefined)?f.min:f.maks, pesin=(f.havale!==null&&f.havale!==undefined)?f.havale:f.kart;
   if(!(g>30&&g<180)||uzun===null||uzun===undefined||pesin===null||pesin===undefined) return null;
   if(!(n<uzun&&n>=pesin)) return null;
@@ -590,7 +602,7 @@ function erkenOdeme(u,n,vade){
 function kirmiziTaban(u,n,vade){
   var t=u?tabanFiyat(u,vade):null;
   if(!t||n===null||!(n>0)||erkenOdeme(u,n,vade)) return null;
-  if(u.fiyat.t==="bk"){
+  if(!u.kamp && u.fiyat.t==="bk"){
     var gg=vadeGun(vade), ps=(u.fiyat.havale!==null&&u.fiyat.havale!==undefined)?u.fiyat.havale:u.fiyat.kart;
     if(gg>30&&gg<180&&ps!==null&&ps!==undefined&&n<ps) t={deger:ps,ad:"peşin en düşük"};
   }
@@ -653,6 +665,7 @@ function cizBilgi(){
     k.appendChild(vs);
   }
   cizSonSatis(k);
+  if(kampMi()){ cizKampanya(k); return; }       // kampanya fiyatları liste fiyatının yerine gösterilir
   var f=urun.fiyat;
   if(gubreMi()){ if(!f) k.appendChild(el("small","Gübre listesinde fiyatı yok.")); return; }
   if(!f){ k.appendChild(el("small","Satış listesinde fiyatı yok.")); return; }
@@ -668,6 +681,21 @@ function cizBilgi(){
   [["180 gün",aralik(f.min,f.maks)],["peşin",aralik(f.havale,f.kart)]].forEach(function(x){
     if(x[1]) k.appendChild(el("div","Liste "+x[0]+": "+x[1]+" TL"));
   });
+}
+// kampanya: peşin ve kart taksit fiyatları; dokununca fiyat dolar, taksitte vade yerine "N taksit" yazılır
+function cizKampanya(k){
+  var kp=urun.kamp, kutu=el("div"); kutu.className="kamp";
+  kutu.appendChild(el("b",kp.ad));
+  var izgara=el("div"); izgara.className="kampFiyat";
+  [["Peşin",null,kp.pesin],["3 taksit","3 taksit",kp.k3],["6 taksit","6 taksit",kp.k6],["12 taksit","12 taksit",kp.k12]].forEach(function(x){
+    if(x[2]===null||x[2]===undefined) return;
+    var d=el("button",x[0]+" "); d.type="button"; d.appendChild(el("b",sayiTr(x[2]))); if(x[1]&&kampVade===x[1]) d.className="on";
+    d.onclick=function(){ kampVade=x[1]; $("vadeTarih").hidden=true; fiyatDoldur(x[2]); cizBilgi(); cizVade(); };
+    izgara.appendChild(d);
+  });
+  kutu.appendChild(izgara);
+  if(kampVade) kutu.appendChild(el("small","Kart "+kampVade+": mesaja vade yerine \""+kampVade+"\" yazılır."));
+  k.appendChild(kutu);
 }
 function adetNotu(){
   var n=SG.sayiOku($("miktar").value), kat=birim==="k"?urun.koli:birim==="palet"?urun.palet:1;
@@ -685,7 +713,7 @@ function cizVade(){
     if(v[2]!==null && v[2]!==undefined) d.appendChild(el("small",sayiTr(v[2])));
     d.onclick=function(){
       if(v[0]==="tarih"){ var t=$("vadeTarih"); t.hidden=false; t.focus(); if(t.showPicker) try{ t.showPicker(); }catch(e){} return; }
-      vadeAta(v[0]); $("vadeTarih").hidden=true; kaydet(); cizVade();
+      vadeAta(v[0]); $("vadeTarih").hidden=true; kaydet(); cizVade(); if(kampMi()) cizBilgi();
       if(v[2]!==null && v[2]!==undefined) fiyatDoldur(v[2]); else fiyatKontrol();
     };
     c.appendChild(d);
@@ -697,14 +725,14 @@ function cizVade(){
   if(f===null||f<=0){ uyar("Fiyatı girin (KDV dahil, 1 adetin fiyatı)."); return; }
   var s={kod:urun.kod,ad:urun.ad,mesaj:urun.mesaj,miktar:n,birim:birim,fiyat:f,vade:secVade()};
   if(duzenlenen!==null && sip.satirlar[duzenlenen]) sip.satirlar[duzenlenen]=s; else sip.satirlar.push(s);
-  duzenlenen=null; urun=null; $("miktar").value=""; $("fiyat").value="";
+  duzenlenen=null; urun=null; kampVade=null; $("miktar").value=""; $("fiyat").value="";
   var listedenGeldi=gecenGeri; gecenGeri=false; if(listedenGeldi) gecenAcik=true;     // "geçen sefer" listesinden eklendiyse liste açık kalır
   kaydet(); ciz();
   uyar("✓ Eklendi ("+sip.satirlar.length+" satır)\n"+(listedenGeldi?"Listeden bir ürün daha seçebilirsiniz.":"Bir ürün daha ekleyecekseniz yazın."));
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 12.12.2026-2";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 16.12.2026-1";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -721,7 +749,7 @@ function ciz(){
     else if(eo){ var du2=el("span"," · "+eo.erken+" gün erken ödeme"); du2.className="erken"; kucuk.appendChild(du2); }      // aynı satırda, sarı
     var dz=el("button","Düzelt"); dz.type="button"; dz.onclick=function(){
       var u=veri&&veri.urunler.filter(function(x){return x.kod===s.kod})[0]; if(!u) return;
-      delete sip.gonderildi; duzenlenen=i; urun=u; birim=s.birim; vadeAta(s.vade); $("miktar").value=s.miktar; $("fiyat").value=String(s.fiyat).replace(".",","); kaydet(); ciz(); $("miktar").focus(); };
+      delete sip.gonderildi; duzenlenen=i; urun=u; birim=s.birim; kampVade=null; vadeAta(s.vade); $("miktar").value=s.miktar; $("fiyat").value=String(s.fiyat).replace(".",","); kaydet(); ciz(); $("miktar").focus(); };
     var sil=el("button","Sil"); sil.type="button"; sil.onclick=function(){ if(confirm(s.ad+" silinsin mi?")){ delete sip.gonderildi; sip.satirlar.splice(i,1); duzenlenen=null; kaydet(); ciz(); } };
     r.appendChild(d); r.appendChild(dz); r.appendChild(sil); k.appendChild(r);
   });
@@ -772,7 +800,7 @@ $("fiyat").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preven
 // öneri listesi klavyenin üstünde kalan alana sığsın
 function oneriBoyu(){ var h=(window.visualViewport?window.visualViewport.height:window.innerHeight); var m=Math.max(170,Math.round(h-130))+"px"; $("urunOneri").style.maxHeight=m; $("bayiOneri").style.maxHeight=m; }
 if(window.visualViewport) window.visualViewport.addEventListener("resize",oneriBoyu); window.addEventListener("resize",oneriBoyu); oneriBoyu();
-$("vadeTarih").addEventListener("change",function(){ var p=this.value.split("-"); if(p.length===3){ vadeAta("vade "+p[2]+"."+p[1]+"."+p[0]); this.hidden=true; kaydet(); cizVade(); fiyatKontrol(); } });
+$("vadeTarih").addEventListener("change",function(){ var p=this.value.split("-"); if(p.length===3){ vadeAta("vade "+p[2]+"."+p[1]+"."+p[0]); this.hidden=true; kaydet(); cizVade(); if(kampMi()) cizBilgi(); fiyatKontrol(); } });
 $("ayarBtn").onclick=function(){ ayarAc($("ayar").hidden); };
 $("ayarTamam").onclick=function(){ if(!veri){ alert("Önce kurulum kodunu yapıştırıp kaydedin; liste gelince Tamam'a basın."); return; } ayarAc(false); };
 $("temsilci").onchange=function(){ temsilci=this.value; yaz(TEM_ANAHTAR,temsilci); };
