@@ -732,7 +732,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 16.12.2026-1";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 17.12.2026-1";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -791,7 +791,7 @@ $("kurulumKaydet").onclick=function(){
   if(p.length!==2 || !/^https:\/\//.test(p[0]) || !p[1]){ durum("Kod eksik: size gönderilen satırın tamamını yapıştırın."); return; }
   yaz(KOPRU_ANAHTAR,{url:p[0],anahtar:p[1]}); $("kurulum").value=""; guncelle(true);
 };
-document.addEventListener("visibilitychange",function(){ if(!document.hidden && Date.now()-sonDeneme>5*60*1000) guncelle(false); });
+document.addEventListener("visibilitychange",function(){ if(document.hidden) return; kuyrukGonder(); if(Date.now()-sonDeneme>5*60*1000) guncelle(false); });
 $("bayiDegis").onclick=function(){ delete sip.gonderildi; delete sip.gid; sip.bayi=null; kaydet(); ciz(); $("bayi").focus(); };
 $("urunDegis").onclick=function(){ urun=null; duzenlenen=null; ciz(); $("urun").focus(); };
 $("ekle").onclick=ekle;
@@ -804,7 +804,34 @@ $("vadeTarih").addEventListener("change",function(){ var p=this.value.split("-")
 $("ayarBtn").onclick=function(){ ayarAc($("ayar").hidden); };
 $("ayarTamam").onclick=function(){ if(!veri){ alert("Önce kurulum kodunu yapıştırıp kaydedin; liste gelince Tamam'a basın."); return; } ayarAc(false); };
 $("temsilci").onchange=function(){ temsilci=this.value; yaz(TEM_ANAHTAR,temsilci); };
-function gonderildiSor(nasil){ sip.gonderildi=nasil; gecmisKaydet(); uyar(""); kaydet(); ciz(); window.scrollTo(0,0); }
+function gonderildiSor(nasil){ sip.gonderildi=nasil; gecmisKaydet(); kuyrugaEkle(nasil); uyar(""); kaydet(); ciz(); window.scrollTo(0,0); }
+// ---- bilgisayara kopya: gönderilen sipariş köprüye de yazılır (Sipariş Aktar "Bekleyen siparişler"). İnternet
+// yoksa ya da köprü cevap vermezse telefonda bekler, sonra kendiliğinden yeniden dener. Ekranda bir şey göstermez.
+var KUYRUK_ANAHTAR="sg-kuyruk", CIHAZ_ANAHTAR="sg-cihaz", kuyrukCalisiyor=false;
+function cihazKimligi(){ var c=oku(CIHAZ_ANAHTAR); if(!c){ c=Math.random().toString(36).slice(2,8); yaz(CIHAZ_ANAHTAR,c); } return c; }
+function kuyrukOku(){ var q=oku(KUYRUK_ANAHTAR); return Array.isArray(q)?q:[]; }
+function kuyrugaEkle(nasil){
+  if(!sip.bayi||!sip.satirlar.length||!sip.gid||!kopru()) return;
+  var id=cihazKimligi()+"-"+sip.gid;
+  var q=kuyrukOku().filter(function(x){return x.id!==id});
+  q.push({id:id,kod:sip.bayi.kod,bayi:sip.bayi.ad,temsilci:(veri&&veri.temsilciler[temsilci])||"",nasil:nasil,metin:SG.mesaj(sip)});
+  yaz(KUYRUK_ANAHTAR,q.slice(-20)); kuyrukGonder();
+}
+function kuyrukGonder(){
+  var k=kopru(), q=kuyrukOku(); if(kuyrukCalisiyor||!k||!q.length) return;
+  var x=q[0], govde={k:k.anahtar,id:x.id,kod:x.kod,bayi:x.bayi,temsilci:x.temsilci,nasil:x.nasil,metin:x.metin};
+  kuyrukCalisiyor=true;
+  fetch(k.url,{method:"POST",redirect:"follow",body:JSON.stringify(govde)})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      kuyrukCalisiyor=false;
+      if(!j || !(j.ok===true || j.error==="bozuk")) return;      // bozuk: hiçbir zaman kabul edilmeyecek, at
+      yaz(KUYRUK_ANAHTAR,kuyrukOku().filter(function(y){return !(y.id===x.id && y.metin===x.metin)}));
+      kuyrukGonder();
+    })
+    .catch(function(){ kuyrukCalisiyor=false; });
+}
+window.addEventListener("online",kuyrukGonder);
 $("duyuruTamam").onclick=function(){ yaz(DUYURU_ANAHTAR,((veri&&veri.duyuru)||[]).join("\n")); cizDuyuru(); };
 $("kopyala").onclick=function(){ if(!eksikSatirOnayi()) return; navigator.clipboard.writeText(SG.mesaj(sip)).then(function(){ gonderildiSor("kopyalandi"); },function(){ uyar("Kopyalanamadı: mesajı seçip kopyalayın."); }); };
 // seçili ürün "Siparişe ekle" ile eklenmeden gönderilirse mesajda olmaz: sor
@@ -834,7 +861,7 @@ var kayitli=oku(VERI_ANAHTAR);
 if(kayitli){ try{ veriKullan(kayitli,false); }catch(e){ veri=null; } }
 // şubeli bayi şubesiz kalmışsa yeniden seçtir
 if(veri && sip.bayi && !sip.bayi.sube && veri.bayiler.some(function(b){return b.kod===sip.bayi.kod && b.sube})) sip.bayi=null;
-ciz(); ayarAc(!veri); guncelle(false);
+ciz(); ayarAc(!veri); guncelle(false); kuyrukGonder();
 window.SG_ui={veriKullan:veriKullan};
 })();
 </script>
