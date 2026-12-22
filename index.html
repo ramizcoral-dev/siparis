@@ -749,7 +749,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 22.12.2026-1";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 22.12.2026-2";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -859,10 +859,10 @@ function iletim(gid){
   if(!gid||!kopru()) return null;
   var id=cihazKimligi()+"-"+gid;
   if(kuyrukOku().some(function(y){return y.id===id}))
-    return kuyrukHata?{m:"Kopyası merkeze henüz iletilmedi, yeniden denenecek",bekler:true}:{m:"Kopyası merkeze iletiliyor…"};
+    return kuyrukHata?{m:'Kopyası "RÇ"a henüz iletilmedi, yeniden denenecek',bekler:true}:{m:'Kopyası "RÇ"a iletiliyor…'};
   var x=gecmisOku().filter(function(z){return z.id===gid})[0];
   if(!x||!x.ilet) return null;
-  return x.ilet==="hata"?{m:"Kopyası merkeze iletilemedi, WhatsApp mesajı geçerli",bekler:true}:{m:"✓ Kopyası merkeze iletildi "+tarihSaat(x.ilet)};
+  return x.ilet==="hata"?{m:'Kopyası "RÇ"a iletilemedi, WhatsApp mesajı geçerli',bekler:true}:{m:'✓ Kopyası "RÇ"a iletildi '+tarihSaat(x.ilet)};
 }
 function cizIletim(){
   var d=iletim(sip.gonderildi&&sip.gid), e=$("gonderildiIlet");
