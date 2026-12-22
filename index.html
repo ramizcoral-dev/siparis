@@ -107,6 +107,9 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 .ozetBtn small{font-weight:400;color:var(--muted);font-size:12.5px;align-self:center}
 .ok{font-size:26px;line-height:1;color:var(--fg);vertical-align:-3px;margin-left:4px}
 .gecenListe{margin-top:6px}
+.ilet{font-size:13px;color:var(--accent)}
+.gonderildi .ilet{text-align:center}
+.ilet.bekler{color:var(--warn);font-weight:600}
 .gecenListe button small b{font-weight:600;color:var(--fg)}
 .gecmisSatir{border-bottom:1px solid var(--line);padding:6px 0;display:flex;flex-direction:column;gap:6px}
 .gecmisSatir:last-child{border-bottom:0}
@@ -141,6 +144,7 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 
 <section class="kart gonderildi" id="gonderildi" role="alert" hidden>
 <b id="gonderildiYazi"></b>
+<div class="ilet" id="gonderildiIlet" hidden></div>
 <div class="sira">
 <button type="button" id="gonderildiHayir">Hayır, bu kalsın</button>
 <button type="button" class="ana" id="gonderildiEvet">Evet, yeni sipariş</button>
@@ -350,12 +354,23 @@ function bayiAra(metin,veri,temsilci){
 // ---------------------------------------------------------------- mesaj (SİPARİŞ AKTAR'ın okuduğu düzen)
 function fiyatYaz(v){ return String(Math.round(v*100)/100).replace(".",","); }
 function satirMetni(s){ return s.mesaj+" "+(s.birim==="palet"?s.miktar+" palet":s.miktar+s.birim)+" "+fiyatYaz(s.fiyat); }
+// satırlar mesajdaki sırasıyla: aynı vadeliler bir arada
+function sirali(satirlar){
+  var vadeler=[], cikti=[];
+  satirlar.forEach(function(s){ if(vadeler.indexOf(s.vade)<0) vadeler.push(s.vade); });
+  vadeler.forEach(function(v){ satirlar.forEach(function(s){ if(s.vade===v) cikti.push(s); }); });
+  return cikti;
+}
+// bilgisayara giden kopyada mesajın yanında: [stok kodu, miktar, birim, fiyat]; WhatsApp mesajında görünmez
+function kodlu(sip){ return sirali(sip.satirlar).map(function(s){ return [String(s.kod),s.miktar,s.birim,Math.round(s.fiyat*100)/100]; }); }
 function mesaj(sip){
   if(!sip.bayi && !sip.satirlar.length) return "";
-  var cikti=[sip.bayi?sip.bayi.mesaj:"(bayi seçilmedi)"], sira=[];
+  var cikti=[sip.bayi?sip.bayi.mesaj:"(bayi seçilmedi)"];
   if(sip.bayi && sip.bayi.sube) cikti.push("Şube: "+sip.bayi.sube);
-  sip.satirlar.forEach(function(s){ if(sira.indexOf(s.vade)<0) sira.push(s.vade); });
-  sira.forEach(function(v){ sip.satirlar.forEach(function(s){ if(s.vade===v) cikti.push(satirMetni(s)); }); cikti.push(v); });
+  sirali(sip.satirlar).forEach(function(s,i,hepsi){
+    cikti.push(satirMetni(s));
+    if(!hepsi[i+1] || hepsi[i+1].vade!==s.vade) cikti.push(s.vade);
+  });
   return cikti.join("\n");
 }
 function hazirla(veri){
@@ -370,7 +385,7 @@ function hazirla(veri){
   veri.bayiler=liste;
   veri.urunler.forEach(urunHazirla); veri.bayiler.forEach(bayiHazirla); return veri;
 }
-return {sade:sade,coz:coz,iskelet:iskelet,urunAra:urunAra,bayiAra:bayiAra,mesaj:mesaj,hazirla:hazirla,sayiOku:sayiOku};
+return {sade:sade,coz:coz,iskelet:iskelet,urunAra:urunAra,bayiAra:bayiAra,mesaj:mesaj,kodlu:kodlu,hazirla:hazirla,sayiOku:sayiOku};
 })();
 
 (function(){
@@ -471,7 +486,8 @@ function tarihSaat(t){ var d=new Date(t), p=function(n){return ("0"+n).slice(-2)
 function cizGecmis(){
   var g=gecmisOku(), k=$("gecmisListe"), b=$("gecmisBtn");
   $("gecmisKart").hidden=!g.length; if(!g.length) return;
-  b.innerHTML=""; b.appendChild(el("span","Gönderdiğim siparişler ("+g.length+")")); var sg=el("small"); sg.appendChild(okSimge(gecmisAcik)); b.appendChild(sg);
+  var kalan=kuyrukHata?kuyrukOku().length:0;
+  b.innerHTML=""; b.appendChild(el("span","Gönderdiğim siparişler ("+g.length+")"+(kalan?" · "+kalan+" iletilmedi":""))); var sg=el("small"); sg.appendChild(okSimge(gecmisAcik)); b.appendChild(sg);
   b.onclick=function(){ gecmisAcik=!gecmisAcik; gecmisSecili=null; cizGecmis(); };
   k.hidden=!gecmisAcik; k.innerHTML="";
   if(!gecmisAcik) return;
@@ -479,6 +495,7 @@ function cizGecmis(){
     var r=el("div"); r.className="gecmisSatir";
     var h=el("button"); h.type="button"; h.className="baslik";
     h.appendChild(el("b",x.bayi.ad)); h.appendChild(el("small",tarihSaat(x.t)+" · "+x.satirlar.length+" satır"));
+    var il=iletim(x.id); if(il){ var ie=el("div",il.m); ie.className="ilet"+(il.bekler?" bekler":""); h.appendChild(ie); }
     h.onclick=function(){ gecmisSecili=gecmisSecili===x.id?null:x.id; cizGecmis(); };
     r.appendChild(h);
     if(gecmisSecili===x.id){
@@ -732,7 +749,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 17.12.2026-1";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 22.12.2026-1";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -759,7 +776,7 @@ function ciz(){
   // gönderilen sipariş ekranda unutulup üstüne yeni ürün eklenmesin: karar verilene kadar ürün kutusu kapalı
   var g2=hazir&&sip.gonderildi; $("gonderildi").hidden=!g2; $("urunKart").hidden=!!g2;
   $("gonderildiYazi").textContent=g2?(g2==="kopyalandi"?"Mesaj kopyalandı.":"✓ Sipariş gönderildi.")+"\nYeni siparişe geçilsin mi?":"";
-  cizDuyuru(); cizBayiOzet(); cizGecmis();
+  cizDuyuru(); cizBayiOzet(); cizIletim();
   cizUrun();
 }
 function kaydet(){ yaz(SIP_ANAHTAR,sip); }
@@ -806,30 +823,51 @@ $("ayarTamam").onclick=function(){ if(!veri){ alert("Önce kurulum kodunu yapı�
 $("temsilci").onchange=function(){ temsilci=this.value; yaz(TEM_ANAHTAR,temsilci); };
 function gonderildiSor(nasil){ sip.gonderildi=nasil; gecmisKaydet(); kuyrugaEkle(nasil); uyar(""); kaydet(); ciz(); window.scrollTo(0,0); }
 // ---- bilgisayara kopya: gönderilen sipariş köprüye de yazılır (Sipariş Aktar "Bekleyen siparişler"). İnternet
-// yoksa ya da köprü cevap vermezse telefonda bekler, sonra kendiliğinden yeniden dener. Ekranda bir şey göstermez.
-var KUYRUK_ANAHTAR="sg-kuyruk", CIHAZ_ANAHTAR="sg-cihaz", kuyrukCalisiyor=false;
+// yoksa ya da köprü cevap vermezse telefonda bekler, sonra kendiliğinden yeniden dener. Durumu iletim() gösterir.
+var KUYRUK_ANAHTAR="sg-kuyruk", CIHAZ_ANAHTAR="sg-cihaz", kuyrukCalisiyor=false, kuyrukHata=false, kuyrukSaat=null;
 function cihazKimligi(){ var c=oku(CIHAZ_ANAHTAR); if(!c){ c=Math.random().toString(36).slice(2,8); yaz(CIHAZ_ANAHTAR,c); } return c; }
 function kuyrukOku(){ var q=oku(KUYRUK_ANAHTAR); return Array.isArray(q)?q:[]; }
 function kuyrugaEkle(nasil){
   if(!sip.bayi||!sip.satirlar.length||!sip.gid||!kopru()) return;
   var id=cihazKimligi()+"-"+sip.gid;
   var q=kuyrukOku().filter(function(x){return x.id!==id});
-  q.push({id:id,kod:sip.bayi.kod,bayi:sip.bayi.ad,temsilci:(veri&&veri.temsilciler[temsilci])||"",nasil:nasil,metin:SG.mesaj(sip)});
+  q.push({id:id,kod:sip.bayi.kod,bayi:sip.bayi.ad,temsilci:(veri&&veri.temsilciler[temsilci])||"",nasil:nasil,metin:SG.mesaj(sip),satirlar:SG.kodlu(sip)});
   yaz(KUYRUK_ANAHTAR,q.slice(-20)); kuyrukGonder();
 }
 function kuyrukGonder(){
   var k=kopru(), q=kuyrukOku(); if(kuyrukCalisiyor||!k||!q.length) return;
-  var x=q[0], govde={k:k.anahtar,id:x.id,kod:x.kod,bayi:x.bayi,temsilci:x.temsilci,nasil:x.nasil,metin:x.metin};
-  kuyrukCalisiyor=true;
+  var x=q[0], govde={k:k.anahtar,id:x.id,kod:x.kod,bayi:x.bayi,temsilci:x.temsilci,nasil:x.nasil,metin:x.metin,satirlar:x.satirlar};
+  kuyrukCalisiyor=true; clearTimeout(kuyrukSaat);
+  function olmadi(){ kuyrukCalisiyor=false; kuyrukHata=true; kuyrukSaat=setTimeout(kuyrukGonder,60000); cizIletim(); }
   fetch(k.url,{method:"POST",redirect:"follow",body:JSON.stringify(govde)})
     .then(function(r){ return r.json(); })
     .then(function(j){
-      kuyrukCalisiyor=false;
-      if(!j || !(j.ok===true || j.error==="bozuk")) return;      // bozuk: hiçbir zaman kabul edilmeyecek, at
+      if(!j || !(j.ok===true || j.error==="bozuk")) return olmadi();      // bozuk: hiçbir zaman kabul edilmeyecek, at
+      kuyrukCalisiyor=false; kuyrukHata=false;
       yaz(KUYRUK_ANAHTAR,kuyrukOku().filter(function(y){return !(y.id===x.id && y.metin===x.metin)}));
-      kuyrukGonder();
+      iletildi(x.id,j.ok===true?Date.now():"hata");
+      cizIletim(); kuyrukGonder();
     })
-    .catch(function(){ kuyrukCalisiyor=false; });
+    .catch(olmadi);
+}
+// "Gönderdiğim siparişler"deki kayda yazılır; bu arada değiştirilip yeniden gönderildiyse onun sonucu beklenir
+function iletildi(id,sonuc){
+  if(kuyrukOku().some(function(y){return y.id===id})) return;
+  yaz(GECMIS_ANAHTAR,gecmisOku().map(function(x){ if(cihazKimligi()+"-"+x.id===id) x.ilet=sonuc; return x; }));
+}
+function iletim(gid){
+  if(!gid||!kopru()) return null;
+  var id=cihazKimligi()+"-"+gid;
+  if(kuyrukOku().some(function(y){return y.id===id}))
+    return kuyrukHata?{m:"Kopyası merkeze henüz iletilmedi, yeniden denenecek",bekler:true}:{m:"Kopyası merkeze iletiliyor…"};
+  var x=gecmisOku().filter(function(z){return z.id===gid})[0];
+  if(!x||!x.ilet) return null;
+  return x.ilet==="hata"?{m:"Kopyası merkeze iletilemedi, WhatsApp mesajı geçerli",bekler:true}:{m:"✓ Kopyası merkeze iletildi "+tarihSaat(x.ilet)};
+}
+function cizIletim(){
+  var d=iletim(sip.gonderildi&&sip.gid), e=$("gonderildiIlet");
+  e.hidden=!d; e.textContent=d?d.m:""; e.className="ilet"+(d&&d.bekler?" bekler":"");
+  cizGecmis();
 }
 window.addEventListener("online",kuyrukGonder);
 $("duyuruTamam").onclick=function(){ yaz(DUYURU_ANAHTAR,((veri&&veri.duyuru)||[]).join("\n")); cizDuyuru(); };
