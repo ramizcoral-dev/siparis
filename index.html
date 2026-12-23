@@ -46,6 +46,8 @@ button:disabled{opacity:.45}
 .satir:last-child{border-bottom:0}
 .satir div{flex:1;word-break:break-word}
 .satir button{flex:none;padding:6px 10px;font-size:13px}
+.toplam{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:2px solid var(--line);padding-top:8px}
+.toplam b{font-size:18px;white-space:nowrap}
 .uyari{white-space:pre-line;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px}
 pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border-radius:10px;padding:10px}
 #dosya{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0}
@@ -185,6 +187,7 @@ input.dusuk{border:2px solid #e53935;background:#e5393522}
 <section class="kart" id="liste" hidden>
 <p class="lbl">Sipariş satırları</p>
 <div id="satirlar"></div>
+<div class="toplam" id="toplam" hidden><span></span><b></b></div>
 </section>
 
 <section class="kart">
@@ -749,7 +752,7 @@ function cizVade(){
   if(listedenGeldi) $("gecenBtn").scrollIntoView({block:"start"}); else $("urun").focus();
 }
 function ciz(){
-  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 22.12.2026-2";
+  $("veriBilgi").textContent=(veri?veri.bayiler.length+" bayi · "+veri.urunler.length+" ürün · liste tarihi "+veri.tarih:"Liste yüklenmedi.")+" · uygulama 23.12.2026-1";
   var bugun=new Date(), g=("0"+bugun.getDate()).slice(-2)+"."+("0"+(bugun.getMonth()+1)).slice(-2)+"."+bugun.getFullYear();
   var eski=!!veri && String(veri.tarih).indexOf(g)!==0;
   $("veriTarih").textContent=eski?"Stok bilgisi "+veri.tarih+" tarihli, değişmiş olabilir.":"";
@@ -770,6 +773,7 @@ function ciz(){
     var sil=el("button","Sil"); sil.type="button"; sil.onclick=function(){ if(confirm(s.ad+" silinsin mi?")){ delete sip.gonderildi; sip.satirlar.splice(i,1); duzenlenen=null; kaydet(); ciz(); } };
     r.appendChild(d); r.appendChild(dz); r.appendChild(sil); k.appendChild(r);
   });
+  cizToplam();
   $("ekle").textContent=duzenlenen!==null?"✓ Değişikliği kaydet":"✓ Siparişe ekle";
   var m=SG.mesaj(sip); $("onizleme").textContent=m||"(henüz satır yok)";
   var hazir=!!(sip.bayi&&sip.satirlar.length); $("gonder").disabled=!hazir; $("kopyala").disabled=!hazir;
@@ -778,6 +782,20 @@ function ciz(){
   $("gonderildiYazi").textContent=g2?(g2==="kopyalandi"?"Mesaj kopyalandı.":"✓ Sipariş gönderildi.")+"\nYeni siparişe geçilsin mi?":"";
   cizDuyuru(); cizBayiOzet(); cizIletim();
   cizUrun();
+}
+// KDV dahil toplam yalnız ekranda: WhatsApp mesajına ve bilgisayara giden kopyaya girmez
+function satirTutari(s){
+  var u=urunBul(s.kod), kat=1;
+  if(s.birim==="k"||s.birim==="palet"){ kat=u?(s.birim==="k"?u.koli:u.palet):0; if(!(kat>0)) return null; }   // koli içi bilinmiyor
+  return Math.round(s.miktar*kat*s.fiyat*100)/100;
+}
+function cizToplam(){
+  var t=0, eksik=0, k=$("toplam");
+  sip.satirlar.forEach(function(s){ var x=satirTutari(s); if(x===null) eksik++; else t+=x; });
+  t=Math.round(t*100)/100;
+  k.hidden=!sip.satirlar.length;
+  k.querySelector("span").textContent="Toplam (KDV dahil)"+(eksik?" · "+eksik+" satır hesaplanamadı":"");
+  k.querySelector("b").textContent=eksik===sip.satirlar.length?"":t.toLocaleString("tr-TR",{minimumFractionDigits:t%1?2:0,maximumFractionDigits:2})+" TL";
 }
 function kaydet(){ yaz(SIP_ANAHTAR,sip); }
 function ayarAc(a){ $("ayar").hidden=!a; $("siparis").style.display=a?"none":"flex"; }
